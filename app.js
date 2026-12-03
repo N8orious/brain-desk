@@ -78,6 +78,7 @@ const P = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   chev: '<path d="m7 10 5 5 5-5"/>',
   tick: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  snow: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
   dump: '<path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/><path d="M6 5h12l2 8.5V19H4v-5.5z"/>',
 };
 const ico = (n, s = 16) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -669,8 +670,9 @@ function streams() {
 }
 function viewNow() {
   const ss = streams(), fit = FIT[currentMode()] || FIT.free, t = dayKey();
-  const on = ss.filter(g => g.active).sort((a, b) => b.on - a.on);               // last turned on leads
-  const off = ss.filter(g => !g.active).sort((a, b) => (fit[b.zone] ?? 0) - (fit[a.zone] ?? 0) || a.rank - b.rank || b.last - a.last || a.name.localeCompare(b.name));
+  const finKey = Object.keys(streamState).find(k => streamState[k].finishing && k.startsWith("b:"));
+  const on = ss.filter(g => g.active && g.key !== finKey).sort((a, b) => b.on - a.on);               // last turned on leads
+  const off = ss.filter(g => !g.active && g.key !== finKey).sort((a, b) => (fit[b.zone] ?? 0) - (fit[a.zone] ?? 0) || a.rank - b.rank || b.last - a.last || a.name.localeCompare(b.name));
   // One line per task: tick to finish, title to open, a short due word. The first step shows only on the top task.
   const cardRow = (it, i) => {
     const step = i === 0 ? stepsLeft(it)[0] : null;
@@ -687,9 +689,29 @@ function viewNow() {
     </section>`;
   };
   const chip = g => `<button class="schip" data-act="streamtoggle" data-k="${esc(g.key)}" style="--zc:${ZONE[g.zone] ? ZONE[g.zone].color : "var(--text-3)"}"><span class="zdot" style="--c:var(--zc)"></span>${esc(g.name)}<span class="n ${g.urgent ? "late" : ""}">${g.cards.length}</span></button>`;
-  return (on.length ? `<div class="streams">${on.map(tile).join("")}</div>`
+  const frozen = Object.keys(streamState).filter(k => streamState[k].frozen).map(k => k.slice(2)).sort();
+  return finishCard(finKey, t, cardRow) +
+    (on.length ? `<div class="streams">${on.map(tile).join("")}</div>`
       : `<div class="empty">Nothing on right now. Tap a project below, or tell Task Master "I'm on A, B, C".</div>`) +
-    (off.length ? `<div class="ph" style="margin-top:26px"><h3>Not on right now</h3><span class="n">${off.length}</span></div><div class="schips">${off.map(chip).join("")}</div>` : "");
+    (off.length ? `<div class="ph" style="margin-top:26px"><h3>Not on right now</h3><span class="n">${off.length}</span></div><div class="schips">${off.map(chip).join("")}</div>` : "") +
+    (frozen.length ? `<p class="freezer">${ico("snow", 16)}<span><b>Frozen till ${esc(finKey ? finKey.slice(2) : "you pick one")} is done:</b> ${frozen.map(esc).join(" · ")}</span></p>` : "");
+}
+// The one side project being finished: its finish line, a bar of phases, and only the current phase's tasks.
+function finishCard(key, t, cardRow) {
+  if (!key) return "";
+  const s = streamState[key], name = key.slice(2), mine = items.filter(it => streamKey(it) === key && it.status !== "dropped");
+  const ph = mine.filter(it => it.phase !== undefined && it.phase !== null && it.phase !== "").sort((a, b) => +a.phase - +b.phase);
+  const cur = ph.find(it => isOpen(it)), done = ph.filter(it => it.status === "done").length;
+  const left = s.by ? Math.round((new Date(s.by + "T00:00") - new Date(t + "T00:00")) / 864e5) : null;
+  const now = mine.filter(it => isOpen(it) && !isSnoozed(it) && (it.phase === undefined || it.phase === null || it.phase === "" || it === cur));
+  const short = it => esc(it.title.split(":")[0]);
+  return `<section class="finish" style="--zc:${ZONE.builds ? ZONE.builds.color : "var(--accent)"}">
+    <div class="fh"><span class="fl">Finishing</span>${left !== null ? `<span class="fd">${left > 0 ? left + " days left" : left === 0 ? "Due today" : "Past the date"}</span>` : ""}</div>
+    <h2>${esc(name)}</h2>
+    <p class="fline">${esc(s.finish || "Add a finish line")}</p>
+    ${ph.length ? `<ol class="fbar" aria-label="${done} of ${ph.length} phases done">${ph.map(it => `<li class="${it.status === "done" ? "done" : it === cur ? "cur" : ""}"><i></i><span>${short(it)}</span></li>`).join("")}</ol>` : ""}
+    <div class="scards">${now.map(cardRow).join("") || `<div class="dim" style="padding:12px 0">This phase is clear. Next one wakes up on its start date.</div>`}</div>
+  </section>`;
 }
 
 /* ============================ LIFE SIDEBAR ============================
@@ -1148,7 +1170,7 @@ document.addEventListener("click", e => {
     case "step": { const it = items.find(i => i.id === peekId); const st = (it.steps || []).map(s => ({ ...s })); st[+el.dataset.i].done = !st[+el.dataset.i].done; save(peekId, { steps: st, touchedAt: nowIso() }); break; }
     case "delstep": { const it = items.find(i => i.id === peekId); save(peekId, { steps: (it.steps || []).filter((_, i) => i !== +el.dataset.i) }); break; }
     case "peekfocus": { const pid = peekId; closePeek(); if (!items.find(i => i.id === pid).today) addToday(pid); focusId = pid; setMode("focus"); break; }
-    case "streamtoggle": { const k = el.dataset.k, on = !(streamState[k] && streamState[k].active); streamState[k] = { active: on, at: nowIso() }; cacheLocal(); render(); enqueue({ t: "sset", id: k, doc: streamState[k] }); break; }
+    case "streamtoggle": { const k = el.dataset.k, on = !(streamState[k] && streamState[k].active); streamState[k] = { ...(streamState[k] || {}), active: on, at: nowIso() }; cacheLocal(); render(); enqueue({ t: "sset", id: k, doc: streamState[k] }); break; }
     case "streammore": { const k = el.dataset.k; openStreams[k] = !openStreams[k]; render(); break; }
     case "peekdelete": { const it = items.find(i => i.id === peekId); $("#cMsg").textContent = `Delete "${it.title}" for good? "Let it go" keeps it in Done instead.`; $("#confirm").classList.add("open"); break; }
     case "cno": closeModal("#confirm"); break;
