@@ -378,6 +378,8 @@ function renderBar(mode) {
       <button class="iconbtn glass refresh" id="refreshBtn" data-act="refresh" aria-label="Refresh">${ico("refresh", 20)}<span class="sync" id="sync" data-s="${syncState}"></span></button>
       <button class="iconbtn glass lifebtn ${lifeOpen ? "on" : ""}" data-act="life" aria-label="Life tasks (L)" aria-pressed="${lifeOpen}">${ico("leaf", 20)}${lifeBadge() ? `<span class="badge">${lifeBadge()}</span>` : ""}</button>
       <button class="addbtn" data-act="dump" aria-label="Dump a thought (N)">${ico("plus", 22)}</button></div>`;
+  const app = $(".app"); app.querySelectorAll(":scope > .tabs").forEach(n => n.remove());
+  if (COMPACT.matches) app.appendChild($("#bar .tabs"));   // iPhone: tab bar lives at the bottom of the page itself
 }
 function renderModes(mode) {
   const w = weekStats(), max = Math.max(1, ...w.counts);
@@ -738,20 +740,20 @@ function finishCard(key, t, cardRow) {
    Docked beside the content on a wide screen (landscape), slides over it when narrow (portrait, Split View). */
 const COMPACT = matchMedia("(max-width: 720px)");
 /* iOS home-screen app bug (WebKit 236445/237961): with a translucent status bar the page is laid out one status bar
-   too short, so bottom:0 floats ~59pt up and leaves a dead strip. Measure that strip and hand it to CSS as --ios-gap. */
+   too short, so bottom:0 floats ~59pt up and leaves a dead strip. In a home-screen app drawn under the status bar,
+   size the page to the physical screen (--app-h) and keep the tab bar inside the page, not fixed to the short window. */
+let iosDiag = "";
 function fixIosGap() {
-  let gap = 0;
-  if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
-    const p = document.createElement("div");
-    p.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top);visibility:hidden;pointer-events:none";
-    document.body.appendChild(p); const top = p.offsetHeight; p.remove();
-    const tall = innerHeight >= innerWidth, sh = tall ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    const d = Math.round(sh - innerHeight);
-    if (top > 0 && d > 0 && d <= top + 10) gap = d;   // only the bug: drawn under the status bar yet one status bar short
-  }
-  document.documentElement.style.setProperty("--ios-gap", gap + "px");
+  const root = document.documentElement.style, sa = matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+  const p = document.createElement("div");
+  p.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top);visibility:hidden;pointer-events:none";
+  document.body.appendChild(p); const top = p.offsetHeight; p.remove();
+  const tall = innerHeight >= innerWidth, sh = tall ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  if (sa && top > 0) { root.setProperty("--app-h", sh + "px"); root.setProperty("--ios-gap", Math.max(0, Math.round(sh - innerHeight)) + "px"); }
+  else { root.removeProperty("--app-h"); root.setProperty("--ios-gap", "0px"); }
+  iosDiag = `standalone ${sa} · top inset ${top} · window ${innerWidth}×${innerHeight} · screen ${screen.width}×${screen.height} · page ${getComputedStyle(document.body).height}`;
 }
-fixIosGap(); addEventListener("resize", fixIosGap); addEventListener("orientationchange", () => setTimeout(fixIosGap, 300));
+fixIosGap(); addEventListener("resize", fixIosGap); COMPACT.addEventListener("change", () => render()); addEventListener("orientationchange", () => setTimeout(fixIosGap, 300));
 let lifeOpen = recall("life", matchMedia("(min-width: 1100px)").matches) && !COMPACT.matches;   // on iPhone Life is a sheet: never open on launch
 function setLife(on) {
   lifeOpen = on; store("life", on);
@@ -983,6 +985,7 @@ function viewSetup() {
       <label class="k" for="ghRepo">Data repo</label><input class="field" id="ghRepo" value="${esc(gh.repo)}" autocapitalize="off" autocorrect="off">
       <label class="k" for="ghToken">Token</label><input class="field" id="ghToken" type="password" placeholder="github_pat_…" value="${esc(gh.token)}" autocapitalize="off" autocorrect="off"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary lg" data-act="connect">Connect</button>${gh.token ? `<button class="btn lg" data-act="disconnect">Forget token on this device</button>` : ""}${gh.token && !bad ? `<button class="btn lg ghost" data-act="view" data-v="now">Back</button>` : ""}</div>
+    <p class="dim" style="font-size:var(--t-foot);margin:0">Screen check: ${esc(iosDiag)}</p>
     <div class="sect" style="margin:6px 0 0">Make a token (2 minutes)</div>
     <ol class="muted" style="margin:0;padding-left:20px;line-height:1.7;font-size:var(--t-sub)">
       <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--accent)">github.com/settings/personal-access-tokens/new</a></li>
