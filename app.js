@@ -1072,39 +1072,36 @@ const seg = (opts, val, key, toggle = true) => opts.map(([k, l]) => `<button typ
 function fillPeek(full) {
   const it = items.find(i => i.id === peekId); if (!it) { closePeek(); return; }
   const z = zoneOf(it), open = isOpen(it), t = dayKey();
-  const src = it.source === "claude" ? "by Claude" : it.source === "openclaw" ? "from Task Master" : it.source === "obsidian" ? "from Obsidian" : "";
-  $("#pkHead").innerHTML = `<span class="zdot" style="--c:${z.color}"></span><span class="pk-where">${esc(it.project || z.name)}</span>${src ? `<span class="pk-src">${src}</span>` : ""}<button class="pk-x" data-act="closepeek" aria-label="Close">${ico("x", 18)}</button>`;
+  $("#pkWhere").innerHTML = `<span class="zdot" style="--c:${z.color}"></span>${esc(it.project || z.name)}`;
   const ae = document.activeElement;
   if (full || ae !== $("#pkTitle")) $("#pkTitle").value = it.title || "";
   if (full || ae !== $("#pkNotes")) $("#pkNotes").value = it.notes || "";
   if (full || ae !== $("#pkProj")) $("#pkProj").value = it.project || "";
   $("#pkDue").value = it.due || "";
-  growTitle();
+  $("#pkDueLbl").textContent = it.due ? (it.due === addDays(-1) ? "Yesterday" : fmtDue(it.due)) : "None";
+  $("#pkDueLbl").className = "val " + (it.due && it.due < t && open ? "late" : it.due === t ? "today" : "");
+  grow($("#pkTitle")); grow($("#pkNotes"));
   $("#peek").classList.toggle("isdone", !open);
-  $("#pkCk").setAttribute("aria-label", open ? "Mark done" : "Reopen");
-  // state chips: what it is right now, one tap to change
-  const due = it.due ? `<span class="pk-chip ${it.due < t ? "late" : it.due === t ? "today" : ""}">${ico("later", 15)}${fmtDue(it.due)}</span>` : "";
-  $("#pkChips").innerHTML = open ? (it.today
-      ? `<button class="pk-chip on" data-act="prop" data-k="today" data-v="no">${ico("target", 15)}On Today</button>`
-      : `<button class="pk-chip" data-act="prop" data-k="today" data-v="yes">${ico("plus", 15)}Today</button>`) +
-      `<button class="pk-chip" data-act="peeksnooze">${ico("moon", 15)}Not today</button>` + due
-    : `<span class="pk-chip">${it.status === "done" ? "Done" : "Let go"}</span>` + due;
+  $("#pkWhen").innerHTML = open
+    ? `<label class="pk-row"><span>On Today</span><input type="checkbox" class="pk-switch" id="pkToday" ${it.today ? "checked" : ""}></label>
+       <button class="pk-row" data-act="peeksnooze"><span>Not today</span><span class="val">Pick a day</span><span class="chev" aria-hidden="true"></span></button>`
+    : `<div class="pk-row"><span>${it.status === "done" ? "Done" : "Let go"}</span><span class="val">${it.doneAt || it.droppedAt ? new Date(it.doneAt || it.droppedAt).toLocaleDateString("en", { day: "numeric", month: "short" }) : ""}</span></div>`;
   const opt = (list, val, none) => (none ? `<option value="">${none}</option>` : "") + list.map(([k, l]) => `<option value="${k}" ${k === val ? "selected" : ""}>${l}</option>`).join("");
-  $("#pkSize").innerHTML = opt(SIZES, it.size || "", "Not set");
-  $("#pkEnergy").innerHTML = opt(ENERGY, it.energy || "", "Not set");
+  $("#pkSize").innerHTML = opt(SIZES, it.size || "", "None");
+  $("#pkEnergy").innerHTML = opt(ENERGY, it.energy || "", "None");
   $("#pkZone").innerHTML = opt(ZONES.map(x => [x.id, x.name]), it.zone || "inbox");
   $("#pkKind").innerHTML = opt(KINDS, it.kind || "task");
   const st = it.steps || [], next = st.findIndex(s => !s.done);
-  $("#pkSteps").innerHTML = st.map((s, i) => `<div class="pstep ${s.done ? "done" : ""} ${i === next ? "next" : ""}">
+  if (!$("#pkSteps").contains(ae)) $("#pkSteps").innerHTML = st.map((s, i) => `<div class="pstep ${s.done ? "done" : ""} ${i === next ? "next" : ""}">
       <button class="pck" data-act="step" data-i="${i}" aria-label="${s.done ? "Untick" : "Tick"} step"><span class="ring" aria-hidden="true"></span></button>
-      <span class="pt">${i === next ? `<small>Next</small>` : ""}${esc(s.t)}</span>
-      <button class="pdel" data-act="delstep" data-i="${i}" aria-label="Remove step">${ico("x", 16)}</button></div>`).join("");
+      <span class="pt" contenteditable="true" data-i="${i}" enterkeyhint="done">${esc(s.t)}</span>
+      <button class="pdel" data-act="delstep" data-i="${i}" aria-label="Remove step">${ico("x", 15)}</button></div>`).join("");
   $("#pkDrop").hidden = !open;
   $("#pkFoot").innerHTML = open
-    ? `<button class="pkb good" data-act="pkdone">${ico("tick", 20)}Done</button><button class="pkb" data-act="peekfocus">${ico("play", 18)}Focus</button>`
-    : `<button class="pkb" data-act="pkdone">${ico("undo", 18)}Reopen</button>`;
+    ? `<button class="pkb" data-act="peekfocus">${ico("play", 16)}Focus</button><button class="pkb primary" data-act="pkdone">${ico("tick", 20)}Done</button>`
+    : `<button class="pkb primary" data-act="pkdone">${ico("undo", 18)}Reopen</button>`;
 }
-function growTitle() { const t = $("#pkTitle"); t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
 function onProp(k, v, tg) {
   const it = items.find(i => i.id === peekId); if (!it) return;
   if (k === "status") { if (v === "done") markDone(it.id); else if (v === "dropped") dropIt(it.id); else if (!isOpen(it)) markDone(it.id); return; }
@@ -1232,7 +1229,7 @@ document.addEventListener("click", e => {
     case "step": { const it = items.find(i => i.id === peekId); const st = (it.steps || []).map(s => ({ ...s })); st[+el.dataset.i].done = !st[+el.dataset.i].done; save(peekId, { steps: st, touchedAt: nowIso() }); break; }
     case "delstep": { const it = items.find(i => i.id === peekId); save(peekId, { steps: (it.steps || []).filter((_, i) => i !== +el.dataset.i) }); break; }
     case "pkdone": { const pid = peekId, open = isOpen(items.find(i => i.id === pid));
-      if (open) { $("#pkCk").classList.add("on"); setTimeout(() => { markDone(pid); closePeek(); }, 240); } else markDone(pid); break; }
+      if (open) { closePeek(); markDone(pid); } else markDone(pid); break; }
     case "pkdrop": { const pid = peekId; closePeek(); dropIt(pid); break; }
     case "peekfocus": { const pid = peekId; closePeek(); if (!items.find(i => i.id === pid).today) addToday(pid); focusId = pid; setMode("focus"); break; }
     case "streamtoggle": { const k = el.dataset.k, on = !(streamState[k] && streamState[k].active); streamState[k] = { ...(streamState[k] || {}), active: on, at: nowIso() }; cacheLocal(); render(); enqueue({ t: "sset", id: k, doc: streamState[k] }); break; }
@@ -1246,13 +1243,34 @@ $("#scrim").addEventListener("click", () => { if (peekId) closePeek(); else if (
 ["#pkTitle", "#pkNotes", "#pkProj"].forEach(s => $(s).addEventListener("input", () => { clearTimeout(pkT); pkT = setTimeout(() => { pkT = null; commitPeek(); }, 700); }));
 $("#pkDue").addEventListener("change", () => save(peekId, { due: $("#pkDue").value || "", touchedAt: nowIso() }));
 ["#pkSize", "#pkEnergy", "#pkZone", "#pkKind"].forEach(sel => $(sel).addEventListener("change", e => { const it = items.find(i => i.id === peekId); if (it) save(peekId, { [e.target.dataset.k]: e.target.value, touchedAt: nowIso() }); }));
-$("#pkTitle").addEventListener("input", growTitle);
+$("#pkTitle").addEventListener("input", e => grow(e.target));
+$("#pkNotes").addEventListener("input", e => grow(e.target));
+$("#pkWhen").addEventListener("change", e => { if (e.target.id === "pkToday") onProp("today", e.target.checked ? "yes" : "no"); });
+// steps edit in place: change the words, or clear them to remove the step
+$("#pkSteps").addEventListener("keydown", e => { if (e.target.classList.contains("pt") && e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
+$("#pkSteps").addEventListener("focusout", e => {
+  if (!e.target.classList.contains("pt")) return;
+  const it = items.find(i => i.id === peekId); if (!it) return;
+  const i = +e.target.dataset.i, v = e.target.textContent.trim(), st = (it.steps || []).map(s => ({ ...s }));
+  if (!st[i]) return;
+  if (!v) st.splice(i, 1); else if (v !== st[i].t) st[i].t = v; else return;
+  save(peekId, { steps: st, touchedAt: nowIso() });
+});
+// drag the sheet down by its top bar to close it (iPhone): follows the finger, a quick flick is enough
+(() => {
+  const pk = $("#peek"), h = $("#pkHandle"); let y0 = 0, t0 = 0, dy = 0, drag = false;
+  h.addEventListener("pointerdown", e => { if (!COMPACT.matches || e.target.closest("button")) return; drag = true; y0 = e.clientY; t0 = performance.now(); dy = 0; h.setPointerCapture(e.pointerId); pk.style.transition = "none"; });
+  h.addEventListener("pointermove", e => { if (!drag) return; dy = e.clientY - y0; const y = dy > 0 ? dy : -Math.sqrt(-dy) * 2; pk.style.transform = `translateY(${y}px)`; });
+  const end = () => { if (!drag) return; drag = false; pk.style.transition = ""; const v = dy / Math.max(1, performance.now() - t0);
+    pk.style.transform = ""; if (dy > pk.offsetHeight * 0.3 || v > 0.5) closePeek(); };
+  h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
+})();
 $("#pkTitle").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
 $("#stepForm").addEventListener("submit", e => { e.preventDefault(); const v = $("#stepIn").value.trim(); if (!v) return; const it = items.find(i => i.id === peekId); save(peekId, { steps: [...(it.steps || []).map(s => ({ ...s })), { t: v, done: false }], touchedAt: nowIso() }); $("#stepIn").value = ""; });
 $("#stepIn2").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveStep(); } });
 $("#dumpTxt").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveDump(); } });
 document.addEventListener("keydown", e => {
-  const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || !!document.activeElement?.isContentEditable;
   if (e.key === "Escape") { if ($("#modes").classList.contains("open")) { closeModes(); return; } if ($("#stepModal").classList.contains("open")) { closeModal("#stepModal"); return; } if ($("#snoozeModal").classList.contains("open")) { closeModal("#snoozeModal"); return; } if ($("#slotModal").classList.contains("open")) { closeModal("#slotModal"); return; } if ($("#habitModal").classList.contains("open")) { closeModal("#habitModal"); return; } if ($("#confirm").classList.contains("open")) closeModal("#confirm"); else if ($("#dump").classList.contains("open")) closeModal("#dump"); else if (peekId) closePeek(); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "n" || e.key === "N") { e.preventDefault(); openDump(); }

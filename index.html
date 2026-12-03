@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <title>Brain Desk</title>
 <link rel="preload" href="fonts/AlloVariableFriendly.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=sheet1">
+<link rel="stylesheet" href="styles.css?v=sheet2">
 </head>
 <body>
 <div class="app">
@@ -29,34 +29,29 @@
 
 <div class="scrim" id="scrim"></div>
 <aside class="peek" id="peek" aria-label="Task">
-  <div class="pk-h" id="pkHead"></div>
+  <div class="pk-h" id="pkHandle"><span class="pk-grab" aria-hidden="true"></span><span class="pk-where" id="pkWhere"></span><button class="pk-x" data-act="closepeek" aria-label="Close"></button></div>
   <div class="pk-b">
-    <div class="pk-top">
-      <button class="pk-ck" id="pkCk" data-act="pkdone" aria-label="Mark done"><span class="ring" aria-hidden="true"></span></button>
-      <textarea id="pkTitle" rows="1" aria-label="Title"></textarea>
+    <div class="pk-card pk-main">
+      <textarea id="pkTitle" rows="1" aria-label="Title" enterkeyhint="done"></textarea>
+      <textarea id="pkNotes" rows="1" placeholder="Notes" aria-label="Notes"></textarea>
     </div>
-    <div class="pk-chips" id="pkChips"></div>
-    <section class="pk-sec">
-      <h4 class="pk-lb">Steps</h4>
-      <div class="pk-steps" id="pkSteps"></div>
+    <div class="pk-card">
+      <div id="pkSteps"></div>
       <form class="pk-add" id="stepForm" autocomplete="off"><span class="plus" aria-hidden="true"></span><input id="stepIn" type="text" placeholder="Add a 2-minute step" aria-label="New step" enterkeyhint="done"></form>
-    </section>
-    <section class="pk-sec">
-      <h4 class="pk-lb">Details</h4>
-      <div class="pk-list">
-        <label class="pk-row"><span>Due</span><input id="pkDue" type="date"></label>
-        <label class="pk-row"><span>Project</span><input id="pkProj" type="text" placeholder="None" enterkeyhint="done"></label>
-        <label class="pk-row"><span>Size</span><select id="pkSize" data-k="size"></select></label>
-        <label class="pk-row"><span>Energy</span><select id="pkEnergy" data-k="energy"></select></label>
-        <label class="pk-row"><span>Area</span><select id="pkZone" data-k="zone"></select></label>
-        <label class="pk-row"><span>Type</span><select id="pkKind" data-k="kind"></select></label>
-      </div>
-    </section>
-    <section class="pk-sec">
-      <label class="pk-lb" for="pkNotes">Notes</label>
-      <textarea id="pkNotes" class="pk-notes" rows="3" placeholder="Anything spinning in your head about it"></textarea>
-    </section>
-    <div class="pk-quiet"><button data-act="pkdrop" id="pkDrop">Let it go</button><button class="bad" data-act="peekdelete">Delete</button></div>
+    </div>
+    <div class="pk-card" id="pkWhen"></div>
+    <div class="pk-card">
+      <label class="pk-row"><span>Due</span><span class="val" id="pkDueLbl"></span><input id="pkDue" type="date" class="pk-over" aria-label="Due date"></label>
+      <label class="pk-row"><span>Project</span><input id="pkProj" class="val" type="text" placeholder="None" enterkeyhint="done"></label>
+      <label class="pk-row"><span>Size</span><select id="pkSize" class="val" data-k="size"></select></label>
+      <label class="pk-row"><span>Energy</span><select id="pkEnergy" class="val" data-k="energy"></select></label>
+      <label class="pk-row"><span>Area</span><select id="pkZone" class="val" data-k="zone"></select></label>
+      <label class="pk-row"><span>Type</span><select id="pkKind" class="val" data-k="kind"></select></label>
+    </div>
+    <div class="pk-card">
+      <button class="pk-row" data-act="pkdrop" id="pkDrop"><span>Let it go</span><span class="val">Moves to Done, unfinished</span></button>
+      <button class="pk-row bad" data-act="peekdelete"><span>Delete task</span></button>
+    </div>
   </div>
   <div class="pk-f" id="pkFoot"></div>
 </aside>
@@ -113,6 +108,6 @@
   <div class="cbox"><p id="cMsg"></p><div class="acts"><button class="btn" data-act="cno">Keep it</button><button class="btn primary" data-act="cyes">Delete</button></div></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=sheet1"></script>
+<script src="app.js?v=sheet2"></script>
 </body>
 </html>
