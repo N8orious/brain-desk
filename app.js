@@ -671,22 +671,22 @@ function viewNow() {
   const ss = streams(), fit = FIT[currentMode()] || FIT.free, t = dayKey();
   const on = ss.filter(g => g.active).sort((a, b) => b.on - a.on);               // last turned on leads
   const off = ss.filter(g => !g.active).sort((a, b) => (fit[b.zone] ?? 0) - (fit[a.zone] ?? 0) || a.rank - b.rank || b.last - a.last || a.name.localeCompare(b.name));
-  const cardRow = it => {
-    const step = stepsLeft(it)[0], late = it.due && it.due < t, today = it.due === t;
-    return `<button class="scard" data-act="peek" data-id="${esc(it.id)}"><span class="sc-t">${esc(it.title)}</span>
-      ${it.due ? `<span class="sc-due ${late ? "late" : today ? "today" : ""}">${late ? "overdue · " : ""}${fmtDue(it.due)}</span>` : ""}
-      <span class="sc-s">${step ? "→ " + esc(step.t) : "No first step yet"}</span></button>`;
+  // One line per task: tick to finish, title to open, a short due word. The first step shows only on the top task.
+  const cardRow = (it, i) => {
+    const step = i === 0 ? stepsLeft(it)[0] : null;
+    return `<div class="srow"><button class="sck" data-act="done" data-id="${esc(it.id)}" aria-label="Mark done: ${esc(it.title)}"><span class="ring" aria-hidden="true"></span></button>
+      <button class="smain" data-act="peek" data-id="${esc(it.id)}"><span class="sr-t">${esc(it.title)}</span>${step ? `<span class="sr-s">Next: ${esc(step.t)}</span>` : ""}</button>${dueWord(it, t)}</div>`;
   };
+  const SHOW = 3;
   const tile = g => {
-    const zc = ZONE[g.zone] ? ZONE[g.zone].color : "var(--text-3)", showAll = openStreams[g.key], list = showAll ? g.cards : g.cards.slice(0, 4);
+    const zc = ZONE[g.zone] ? ZONE[g.zone].color : "var(--text-3)", showAll = openStreams[g.key], list = showAll ? g.cards : g.cards.slice(0, SHOW);
     return `<section class="stream on" data-act="streamtoggle" data-k="${esc(g.key)}" role="button" tabindex="0" aria-pressed="true" aria-label="${esc(g.name)}: tap to turn off" style="--zc:${zc}">
-      <div class="sh"><span class="zdot" style="--c:${zc}"></span><span class="sa">${esc(g.area)}</span>${g.urgent ? `<span class="sc-due late">${g.urgent} due</span>` : ""}</div>
-      <h3>${esc(g.name)}</h3>
-      <div class="scards">${list.map(cardRow).join("")}${g.cards.length > 4 ? `<button class="linkbtn" data-act="streammore" data-k="${esc(g.key)}">${showAll ? "Show less" : `+${g.cards.length - 4} more`}</button>` : ""}</div>
-      <div class="sf"><span>${g.cards.length} open</span>${g.done ? `<span>${g.done} done this week</span>` : ""}${g.who ? `<span>with ${esc(g.who)}</span>` : ""}<span class="ago">${g.ago}</span></div>
+      <div class="sh"><span class="zdot" style="--c:${zc}"></span><h3>${esc(g.name)}</h3><span class="scount" aria-label="${g.cards.length} open">${g.cards.length}</span></div>
+      <div class="scards">${list.map(cardRow).join("")}</div>
+      ${g.cards.length > SHOW ? `<button class="linkbtn smore" data-act="streammore" data-k="${esc(g.key)}">${showAll ? "Show less" : `${g.cards.length - SHOW} more`}</button>` : ""}
     </section>`;
   };
-  const chip = g => `<button class="schip" data-act="streamtoggle" data-k="${esc(g.key)}" style="--zc:${ZONE[g.zone] ? ZONE[g.zone].color : "var(--text-3)"}"><span class="zdot" style="--c:var(--zc)"></span>${esc(g.name)}<span class="n">${g.cards.length}</span>${g.urgent ? `<span class="sc-due late">${g.urgent} due</span>` : ""}</button>`;
+  const chip = g => `<button class="schip" data-act="streamtoggle" data-k="${esc(g.key)}" style="--zc:${ZONE[g.zone] ? ZONE[g.zone].color : "var(--text-3)"}"><span class="zdot" style="--c:var(--zc)"></span>${esc(g.name)}<span class="n ${g.urgent ? "late" : ""}">${g.cards.length}</span></button>`;
   return (on.length ? `<div class="streams">${on.map(tile).join("")}</div>`
       : `<div class="empty">Nothing on right now. Tap a project below, or tell Task Master "I'm on A, B, C".</div>`) +
     (off.length ? `<div class="ph" style="margin-top:26px"><h3>Not on right now</h3><span class="n">${off.length}</span></div><div class="schips">${off.map(chip).join("")}</div>` : "");
@@ -716,8 +716,8 @@ function renderLife() {
   const habit = h => { const on = !!(h.days && h.days[t]), st = streak(h);
     return `<button class="lhabit ${on ? "on" : ""}" data-act="habit" data-id="${esc(h.id)}" aria-pressed="${on}"><span class="hc">${on ? ico("tick", 15) : ""}</span><span class="hn">${esc(h.title)}</span>${st > 1 ? `<span class="hs">${st}d</span>` : ""}</button>`; };
   const task = it => { const step = stepsLeft(it)[0];
-    return `<div class="ltask"><button class="st" data-act="done" data-id="${esc(it.id)}" aria-label="Mark done">${statusIcon(it).replace(/width="24" height="24"/, 'width="22" height="22"')}</button>
-      <button class="lt-main" data-act="peek" data-id="${esc(it.id)}"><span class="lt-t">${esc(it.title)}</span>${step ? `<span class="lt-s">→ ${esc(step.t)}</span>` : ""}</button>${dueTag(it, t)}</div>`; };
+    return `<div class="srow"><button class="sck" data-act="done" data-id="${esc(it.id)}" aria-label="Mark done: ${esc(it.title)}"><span class="ring" aria-hidden="true"></span></button>
+      <button class="smain" data-act="peek" data-id="${esc(it.id)}"><span class="sr-t">${esc(it.title)}</span></button>${dueWord(it, t)}</div>`; };
   // habits are hidden for now (he asked); they're still saved and Task Master can still tick them
   el.innerHTML = `<div class="lf-h"><span class="lf-ic">${ico("leaf", 18)}</span><h2>Life</h2><button class="btn sm icon" data-act="lifeclose" aria-label="Close">${ico("x", 18)}</button></div>
     <div class="lf-b">
@@ -815,8 +815,9 @@ function openSlotPicker(a, b, name) {
 }
 function dueTag(it, t = dayKey()) {
   if (!it.due) return "";
-  return it.due < t ? `<span class="sc-due late">overdue · ${fmtDue(it.due)}</span>` : it.due === t ? `<span class="sc-due today">due today</span>` : `<span class="sc-due">${fmtDue(it.due)}</span>`;
+  return `<span class="sc-due ${it.due < t ? "late" : it.due === t ? "today" : ""}">${fmtDue(it.due)}</span>`;
 }
+const dueWord = (it, t = dayKey()) => it.due ? `<span class="sd ${it.due < t ? "late" : it.due === t ? "today" : ""}">${fmtDue(it.due)}</span>` : "";
 function viewTimeline() {
   const date = dayKey(), n = nowHm(), list = slottedOn(date);
   const carriedOld = openItems().filter(it => it.slot && it.slot.date < date);
@@ -1091,7 +1092,10 @@ document.addEventListener("click", e => {
     case "dumpcancel": closeModal("#dump"); break;
     case "peek": openPeek(id); break;
     case "closepeek": closePeek(); break;
-    case "done": markDone(id); break;
+    case "done":
+      if (el.classList.contains("sck")) { if (el.classList.contains("on")) break; el.classList.add("on"); el.closest(".srow").classList.add("leaving"); setTimeout(() => markDone(id), 260); }
+      else markDone(id);
+      break;
     case "drop": dropIt(id); break;
     case "keep": keepIt(id); break;
     case "restore": save(id, { status: "open", droppedAt: null, touchedAt: nowIso() }); toast("Back on the desk."); break;
