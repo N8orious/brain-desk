@@ -44,7 +44,11 @@
 html{font-size:17px}
 @supports (font:-apple-system-body){html{font:-apple-system-body}}  /* Dynamic Type on iPad */
 html,body{height:100%;margin:0}
-@supports (height:100dvh){html,body{height:100dvh}}  /* iOS: the real visible height, home-screen app included */
+@supports (height:100dvh){html,body{height:100dvh}}  /* iOS: the real visible height */
+:root{--ios-gap:0px}   /* set by fixIosGap() in a home-screen app when iOS lays the page out one status bar short */
+html{overflow:hidden}
+html,body{height:calc(100% + var(--ios-gap))}
+@supports (height:100dvh){html,body{height:calc(100dvh + var(--ios-gap))}}
 body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:var(--t-body);line-height:1.35;-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
@@ -523,7 +527,7 @@ textarea.field{padding:12px 14px;resize:vertical;line-height:1.45}
   .modebtn{flex:none;width:var(--hit);padding:0;justify-content:center}
   .modebtn .live{position:absolute;top:4px;right:4px}
   .bar-r{margin-left:auto;gap:8px}
-  .tabs{position:fixed;z-index:35;left:0;right:0;bottom:0;top:auto;transform:none;margin:0;display:flex;justify-content:space-around;gap:0;
+  .tabs{position:fixed;z-index:35;left:0;right:0;bottom:calc(0px - var(--ios-gap));top:auto;transform:none;margin:0;display:flex;justify-content:space-around;gap:0;
     padding:6px calc(8px + env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 4px) calc(8px + env(safe-area-inset-left));
     border-radius:0;border:0;border-top:.5px solid var(--line);box-shadow:none}
   .tab{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:3px;height:50px;padding:0;border-radius:12px;
@@ -537,10 +541,10 @@ textarea.field{padding:12px 14px;resize:vertical;line-height:1.45}
   .scroll::before{height:calc(env(safe-area-inset-top) + 58px)}
   .hero{margin:4px 0 16px}
   .hero h1{font-size:2rem}
-  .toast{bottom:calc(env(safe-area-inset-bottom) + 74px);max-width:calc(100% - 24px)}
+  .toast{bottom:calc(env(safe-area-inset-bottom) + 74px - var(--ios-gap));max-width:calc(100% - 24px)}
   .pop{left:12px;width:calc(100% - 24px)}
   /* task detail and Life: iOS sheets that rise from the bottom */
-  .peek,.lifebar{left:0;right:0;bottom:0;top:calc(env(safe-area-inset-top) + 12px);width:auto;border-radius:22px 22px 0 0;
+  .peek,.lifebar{left:0;right:0;bottom:calc(0px - var(--ios-gap));top:calc(env(safe-area-inset-top) + 12px);width:auto;border-radius:22px 22px 0 0;
     transform:translateY(105%);transition:transform .34s cubic-bezier(.32,.72,0,1)}
   .peek::before,.lifebar::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--line);z-index:2}
   .peek.open,body.life-open .lifebar{transform:none}

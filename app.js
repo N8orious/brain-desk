@@ -737,6 +737,21 @@ function finishCard(key, t, cardRow) {
    Life tasks and habits sit in their own panel on the right, out of the way of the day's main work.
    Docked beside the content on a wide screen (landscape), slides over it when narrow (portrait, Split View). */
 const COMPACT = matchMedia("(max-width: 720px)");
+/* iOS home-screen app bug (WebKit 236445/237961): with a translucent status bar the page is laid out one status bar
+   too short, so bottom:0 floats ~59pt up and leaves a dead strip. Measure that strip and hand it to CSS as --ios-gap. */
+function fixIosGap() {
+  let gap = 0;
+  if (matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
+    const p = document.createElement("div");
+    p.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top);visibility:hidden;pointer-events:none";
+    document.body.appendChild(p); const top = p.offsetHeight; p.remove();
+    const tall = innerHeight >= innerWidth, sh = tall ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    const d = Math.round(sh - innerHeight);
+    if (top > 0 && d > 0 && d <= top + 10) gap = d;   // only the bug: drawn under the status bar yet one status bar short
+  }
+  document.documentElement.style.setProperty("--ios-gap", gap + "px");
+}
+fixIosGap(); addEventListener("resize", fixIosGap); addEventListener("orientationchange", () => setTimeout(fixIosGap, 300));
 let lifeOpen = recall("life", matchMedia("(min-width: 1100px)").matches) && !COMPACT.matches;   // on iPhone Life is a sheet: never open on launch
 function setLife(on) {
   lifeOpen = on; store("life", on);
