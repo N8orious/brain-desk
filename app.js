@@ -706,12 +706,12 @@ function finishCard(key, t, cardRow) {
   const left = s.by ? Math.round((new Date(s.by + "T00:00") - new Date(t + "T00:00")) / 864e5) : null;
   const now = mine.filter(it => isOpen(it) && !isSnoozed(it) && (it.phase === undefined || it.phase === null || it.phase === "" || it === cur));
   const short = it => esc(it.title.split(":")[0]);
-  return `<section class="finish" style="--zc:${ZONE.builds ? ZONE.builds.color : "var(--accent)"}">
-    <div class="fh"><span class="fl">Finishing${s.lane ? " · " + esc(s.lane) : ""}</span>${left !== null ? `<span class="fd">${left > 0 ? left + " days left" : left === 0 ? "Due today" : "Past the date"}</span>` : ""}</div>
-    <h2>${esc(name)}</h2>
+  const zc = ZONE.builds ? ZONE.builds.color : "var(--text-3)";
+  return `<section class="stream fin" style="--zc:${zc}">
+    <div class="sh"><span class="zdot" style="--c:${zc}"></span><h3>${esc(name)}</h3>${left !== null ? `<span class="scount">${left > 0 ? left + "d left" : left === 0 ? "Due today" : "Past date"}</span>` : ""}</div>
     <p class="fline">${esc(s.finish || "Add a finish line")}</p>
     ${ph.length ? `<ol class="fbar" aria-label="${done} of ${ph.length} phases done">${ph.map(it => `<li class="${it.status === "done" ? "done" : it === cur ? "cur" : ""}"><i></i><span>${short(it)}</span></li>`).join("")}</ol>` : ""}
-    <div class="scards">${now.map(cardRow).join("") || `<div class="dim" style="padding:12px 0">This phase is clear. Next one wakes up on its start date.</div>`}</div>
+    <div class="scards">${now.map(cardRow).join("") || `<div class="dim" style="padding:12px 0">This phase is clear. The next one starts on its date.</div>`}</div>
   </section>`;
 }
 
