@@ -691,11 +691,27 @@ function viewNow() {
   };
   const chip = g => `<button class="schip" data-act="streamtoggle" data-k="${esc(g.key)}" style="--zc:${ZONE[g.zone] ? ZONE[g.zone].color : "var(--text-3)"}"><span class="zdot" style="--c:var(--zc)"></span>${esc(g.name)}<span class="n ${g.urgent ? "late" : ""}">${g.cards.length}</span></button>`;
   const frozen = Object.keys(streamState).filter(k => streamState[k].frozen).map(k => k.slice(2)).sort();
-  return (finKeys.length ? `<div class="finishes">${finKeys.map(k => finishCard(k, t, cardRow)).join("")}</div>` : "") +
-    (on.length ? `<div class="streams">${on.map(tile).join("")}</div>`
+  // One list, ordered by what's due: late or due today first, then the next 2 days, then the rest.
+  // Within a group the finishing projects lead, then the earliest due date, then the last one turned on.
+  const soon = addDays(2), byKey = Object.fromEntries(ss.map(g => [g.key, g]));
+  const firstDue = cards => cards.map(it => it.due).filter(Boolean).sort()[0] || "";
+  const cardsOf = k => finKeys.includes(k) ? finishNow(k) : (byKey[k] ? byKey[k].cards : []);
+  const entries = [...finKeys, ...on.map(g => g.key)].map(k => {
+    const d = firstDue(cardsOf(k));
+    return { k, fin: finKeys.includes(k), d, bucket: d && d <= t ? 0 : d && d <= soon ? 1 : 2, at: byKey[k] ? byKey[k].on : 0 };
+  }).sort((a, b) => a.bucket - b.bucket || b.fin - a.fin || (a.d || "9").localeCompare(b.d || "9") || b.at - a.at);
+  const tiles = entries.map(e => e.fin ? finishCard(e.k, t, cardRow) : tile(byKey[e.k]));
+  return (tiles.length ? `<div class="streams">${tiles.join("")}</div>`
       : `<div class="empty">Nothing on right now. Tap a project below, or tell Task Master "I'm on A, B, C".</div>`) +
     (off.length ? `<div class="ph" style="margin-top:26px"><h3>Not on right now</h3><span class="n">${off.length}</span></div><div class="schips">${off.map(chip).join("")}</div>` : "") +
     (frozen.length ? `<p class="freezer">${ico("snow", 16)}<span><b>Frozen till ${finKeys.length ? finKeys.map(k => esc(k.slice(2))).join(" or ") : "you pick one"} is done:</b> ${frozen.map(esc).join(" · ")}</span></p>` : "");
+}
+// What a finishing project shows right now: the current phase, plus any loose cards that aren't phases.
+function finishNow(key) {
+  const mine = items.filter(it => streamKey(it) === key && it.status !== "dropped");
+  const isPh = it => it.phase !== undefined && it.phase !== null && it.phase !== "";
+  const cur = mine.filter(isPh).sort((a, b) => +a.phase - +b.phase).find(it => isOpen(it));
+  return mine.filter(it => isOpen(it) && !isSnoozed(it) && (!isPh(it) || it === cur));
 }
 // The one side project being finished: its finish line, a bar of phases, and only the current phase's tasks.
 function finishCard(key, t, cardRow) {
@@ -704,10 +720,10 @@ function finishCard(key, t, cardRow) {
   const ph = mine.filter(it => it.phase !== undefined && it.phase !== null && it.phase !== "").sort((a, b) => +a.phase - +b.phase);
   const cur = ph.find(it => isOpen(it)), done = ph.filter(it => it.status === "done").length;
   const left = s.by ? Math.round((new Date(s.by + "T00:00") - new Date(t + "T00:00")) / 864e5) : null;
-  const now = mine.filter(it => isOpen(it) && !isSnoozed(it) && (it.phase === undefined || it.phase === null || it.phase === "" || it === cur));
+  const now = finishNow(key);
   const short = it => esc(it.title.split(":")[0]);
   const zc = ZONE.builds ? ZONE.builds.color : "var(--text-3)";
-  return `<section class="stream fin" style="--zc:${zc}">
+  return `<section class="stream fin" data-k="${esc(key)}" style="--zc:${zc}">
     <div class="sh"><span class="zdot" style="--c:${zc}"></span><h3>${esc(name)}</h3>${left !== null ? `<span class="scount">${left > 0 ? left + "d left" : left === 0 ? "Due today" : "Past date"}</span>` : ""}</div>
     <p class="fline">${esc(s.finish || "Add a finish line")}</p>
     ${ph.length ? `<ol class="fbar" aria-label="${done} of ${ph.length} phases done">${ph.map(it => `<li class="${it.status === "done" ? "done" : it === cur ? "cur" : ""}"><i></i><span>${short(it)}</span></li>`).join("")}</ol>` : ""}
@@ -915,10 +931,16 @@ window.addEventListener("pointercancel", e => endTDrag(e, true));
 
 /* auto-arrange: tiles pack into columns with no gaps (grid rows of 4px, each tile spans its height),
    and glide to their new spot when the order changes */
+// Masonry that keeps reading order: card 1 left, 2 right, 3 left… each stacked under the last card in its column.
 function packTiles() {
   document.querySelectorAll(".streams").forEach(g => {
-    const gap = 16, row = 4;
-    g.querySelectorAll(".stream").forEach(t => { t.style.gridRowEnd = "auto"; const h = t.getBoundingClientRect().height; t.style.gridRowEnd = `span ${Math.ceil((h + gap) / (row + gap))}`; });
+    const gap = 16, row = 4, n = getComputedStyle(g).gridTemplateColumns.split(" ").filter(Boolean).length || 1, tops = Array(n).fill(1);
+    const cards = [...g.children].filter(t => t.classList.contains("stream"));
+    cards.forEach(t => { t.style.gridColumn = "1"; t.style.gridRow = "auto"; });
+    cards.forEach((t, i) => {
+      const span = Math.ceil((t.getBoundingClientRect().height + gap) / (row + gap)), c = i % n;
+      t.style.gridColumn = String(c + 1); t.style.gridRow = `${tops[c]} / span ${span}`; tops[c] += span;
+    });
   });
 }
 function tilePos() { const m = {}; document.querySelectorAll(".stream[data-k]").forEach(t => m[t.dataset.k] = t.getBoundingClientRect()); return m; }
