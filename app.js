@@ -369,7 +369,8 @@ function render() {
 // Floating bar: mode button (left), tab bar (centre), clock + sync + add (right). HIG: tab bar on top on iPad.
 function renderBar(mode) {
   const m = MODE[mode], t = todays().length, w = weekStats();
-  const tab = (id, label, cnt) => `<button class="tab" role="tab" data-act="view" data-v="${id}" aria-selected="${view === id}">${label}${cnt ? `<span class="cnt">${cnt}</span>` : ""}</button>`;
+  const TI = { now: "now", today: "target", timeline: "later", board: "board", done: "tick" };
+  const tab = (id, label, cnt) => `<button class="tab" role="tab" data-act="view" data-v="${id}" aria-selected="${view === id}"><span class="ti">${ico(TI[id], 24)}</span><span class="tl">${label}</span>${cnt ? `<span class="cnt">${cnt}</span>` : ""}</button>`;
   $("#bar").innerHTML = `<button class="modebtn glass" data-act="modes" style="--tint:${m.tint}" aria-label="Mode: ${m.name}. Change mode" aria-haspopup="dialog">
       <span class="mi">${ico(m.icon, 17)}</span><span class="nm">${m.name}</span>${override ? `<span class="live" title="Turned on by hand"></span>` : ""}<span class="chev">${ico("chev", 14)}</span></button>
     <nav class="tabs glass" role="tablist" aria-label="Views">${tab("now", "Now", "")}${tab("today", "Today", "")}${tab("timeline", "Timeline", "")}${tab("board", "All", openItems().length)}${tab("done", "Done", w.total || "")}</nav>
@@ -691,15 +692,16 @@ function viewNow() {
   };
   const chip = g => `<button class="schip" data-act="streamtoggle" data-k="${esc(g.key)}" style="--zc:${ZONE[g.zone] ? ZONE[g.zone].color : "var(--text-3)"}"><span class="zdot" style="--c:var(--zc)"></span>${esc(g.name)}<span class="n ${g.urgent ? "late" : ""}">${g.cards.length}</span></button>`;
   const frozen = Object.keys(streamState).filter(k => streamState[k].frozen).map(k => k.slice(2)).sort();
-  // One list, ordered by what's due: late or due today first, then the next 2 days, then the rest.
-  // Within a group the finishing projects lead, then the earliest due date, then the last one turned on.
+  // Keshav's order: SUPR work first, then freelance (the client lane, e.g. Peeko), then personal projects.
+  // Inside each group: late or due today, then the next 2 days, then the rest; earliest due date, then the last one turned on.
   const soon = addDays(2), byKey = Object.fromEntries(ss.map(g => [g.key, g]));
   const firstDue = cards => cards.map(it => it.due).filter(Boolean).sort()[0] || "";
   const cardsOf = k => finKeys.includes(k) ? finishNow(k) : (byKey[k] ? byKey[k].cards : []);
   const entries = [...finKeys, ...on.map(g => g.key)].map(k => {
     const d = firstDue(cardsOf(k));
-    return { k, fin: finKeys.includes(k), d, bucket: d && d <= t ? 0 : d && d <= soon ? 1 : 2, at: byKey[k] ? byKey[k].on : 0 };
-  }).sort((a, b) => a.bucket - b.bucket || b.fin - a.fin || (a.d || "9").localeCompare(b.d || "9") || b.at - a.at);
+    const grp = k.startsWith("w:") ? 0 : (streamState[k] || {}).lane === "client" ? 1 : 2;
+    return { k, grp, d, bucket: d && d <= t ? 0 : d && d <= soon ? 1 : 2, at: byKey[k] ? byKey[k].on : 0, fin: finKeys.includes(k) };
+  }).sort((a, b) => a.grp - b.grp || a.bucket - b.bucket || b.fin - a.fin || (a.d || "9").localeCompare(b.d || "9") || b.at - a.at);
   const tiles = entries.map(e => e.fin ? finishCard(e.k, t, cardRow) : tile(byKey[e.k]));
   return (tiles.length ? `<div class="streams">${tiles.join("")}</div>`
       : `<div class="empty">Nothing on right now. Tap a project below, or tell Task Master "I'm on A, B, C".</div>`) +
@@ -734,7 +736,8 @@ function finishCard(key, t, cardRow) {
 /* ============================ LIFE SIDEBAR ============================
    Life tasks and habits sit in their own panel on the right, out of the way of the day's main work.
    Docked beside the content on a wide screen (landscape), slides over it when narrow (portrait, Split View). */
-let lifeOpen = recall("life", matchMedia("(min-width: 1100px)").matches);
+const COMPACT = matchMedia("(max-width: 720px)");
+let lifeOpen = recall("life", matchMedia("(min-width: 1100px)").matches) && !COMPACT.matches;   // on iPhone Life is a sheet: never open on launch
 function setLife(on) {
   lifeOpen = on; store("life", on);
   document.body.classList.toggle("life-open", on);
@@ -1200,7 +1203,7 @@ document.addEventListener("click", e => {
     case "cyes": { const pid = peekId; closeModal("#confirm"); peekId = null; $("#peek").classList.remove("open"); $("#scrim").classList.remove("open"); remove(pid); toast("Deleted."); break; }
   }
 });
-$("#scrim").addEventListener("click", closePeek);
+$("#scrim").addEventListener("click", () => { if (peekId) closePeek(); else if (lifeOpen && COMPACT.matches) setLife(false); });
 ["#pkTitle", "#pkNotes", "#pkProj"].forEach(s => $(s).addEventListener("input", () => { clearTimeout(pkT); pkT = setTimeout(() => { pkT = null; commitPeek(); }, 700); }));
 $("#pkDue").addEventListener("change", () => save(peekId, { due: $("#pkDue").value || "", touchedAt: nowIso() }));
 $("#stepForm").addEventListener("submit", e => { e.preventDefault(); const v = $("#stepIn").value.trim(); if (!v) return; const it = items.find(i => i.id === peekId); save(peekId, { steps: [...(it.steps || []).map(s => ({ ...s })), { t: v, done: false }], touchedAt: nowIso() }); $("#stepIn").value = ""; });

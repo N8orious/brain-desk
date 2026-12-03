@@ -44,6 +44,7 @@
 html{font-size:17px}
 @supports (font:-apple-system-body){html{font:-apple-system-body}}  /* Dynamic Type on iPad */
 html,body{height:100%;margin:0}
+@supports (height:100dvh){html,body{height:100dvh}}  /* iOS: the real visible height, home-screen app included */
 body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:var(--t-body);line-height:1.35;-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
@@ -76,6 +77,7 @@ svg{display:block;flex:none}
 /* tab bar: Now / Board / Done */
 .tabs{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:999px}
 .tab{display:flex;align-items:center;gap:7px;height:40px;min-width:var(--hit);padding:0 18px;border-radius:999px;font-weight:600;font-size:var(--t-sub);color:var(--text-2)}
+.tab .ti{display:none}
 .tab[aria-selected="true"]{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .tab .cnt{font-size:var(--t-foot);font-weight:500;color:var(--text-3);font-variant-numeric:tabular-nums}
 .bar-r{margin-left:auto;display:flex;align-items:center;gap:8px}
@@ -514,3 +516,41 @@ textarea.field{padding:12px 14px;resize:vertical;line-height:1.45}
 .snzopt:hover{border-color:var(--accent)}
 .snzopt b{font-weight:600}
 .snzopt span{font-size:var(--t-sub,13px);color:var(--text-2)}
+
+/* ---------- iPhone (compact width): HIG tab bar at the bottom, round buttons on top, sheets from the bottom ---------- */
+@media (max-width:720px){
+  .bar{gap:8px;padding-top:calc(env(safe-area-inset-top) + 6px)}
+  .modebtn{flex:none;width:var(--hit);padding:0;justify-content:center}
+  .modebtn .live{position:absolute;top:4px;right:4px}
+  .bar-r{margin-left:auto;gap:8px}
+  .tabs{position:fixed;z-index:35;left:0;right:0;bottom:0;top:auto;transform:none;margin:0;display:flex;justify-content:space-around;gap:0;
+    padding:6px calc(8px + env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 4px) calc(8px + env(safe-area-inset-left));
+    border-radius:0;border:0;border-top:.5px solid var(--line);box-shadow:none}
+  .tab{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:3px;height:50px;padding:0;border-radius:12px;
+    font-size:10px;font-weight:600;letter-spacing:.01em;color:var(--text-3);background:none!important;box-shadow:none!important}
+  .tab .ti{display:block}
+  .tab .cnt{display:none}
+  .tab[aria-selected="true"]{color:var(--accent)}
+  .tab:active .ti{transform:scale(.9)}
+  .tab .ti{transition:transform .12s cubic-bezier(.23,1,.32,1)}
+  .scroll{padding-top:calc(env(safe-area-inset-top) + 62px);padding-bottom:calc(env(safe-area-inset-bottom) + 86px)}
+  .scroll::before{height:calc(env(safe-area-inset-top) + 58px)}
+  .hero{margin:4px 0 16px}
+  .hero h1{font-size:2rem}
+  .toast{bottom:calc(env(safe-area-inset-bottom) + 74px);max-width:calc(100% - 24px)}
+  .pop{left:12px;width:calc(100% - 24px)}
+  /* task detail and Life: iOS sheets that rise from the bottom */
+  .peek,.lifebar{left:0;right:0;bottom:0;top:calc(env(safe-area-inset-top) + 12px);width:auto;border-radius:22px 22px 0 0;
+    transform:translateY(105%);transition:transform .34s cubic-bezier(.32,.72,0,1)}
+  .peek::before,.lifebar::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:var(--line);z-index:2}
+  .peek.open,body.life-open .lifebar{transform:none}
+  .lifebar{z-index:65;padding-bottom:env(safe-area-inset-bottom)}
+  body.life-open .scrim{opacity:1;pointer-events:auto}
+  .streams{grid-template-columns:minmax(0,1fr)}
+  .stream{padding:6px 16px 4px;border-radius:20px}
+  .stream h3{font-size:1.1rem}
+  .finishes{grid-template-columns:minmax(0,1fr)}
+  .fbar span{font-size:10px}
+  .schip{padding:0 14px}
+  .row .zdot{display:none}
+}
