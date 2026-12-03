@@ -205,7 +205,7 @@ async function readFile(useEtag) {
 function applyOps(data, ops) {
   data.items = data.items || {}; data.habits = data.habits || {}; data.streams = data.streams || {};
   ops.forEach(op => {
-    if (op.t === "sset") { data.streams[op.id] = op.doc; return; }
+    if (op.t === "sset") { data.streams[op.id] = { ...(data.streams[op.id] || {}), ...op.doc }; return; }
     if (op.t === "hset") data.habits[op.id] = Object.assign(data.habits[op.id] || {}, op.doc);
     else if (op.t === "hdel") delete data.habits[op.id];
     else if (op.t === "htick") { const h = data.habits[op.id]; if (h) { h.days = h.days || {}; if (op.val) h.days[op.date] = true; else delete h.days[op.date]; } }
@@ -670,9 +670,10 @@ function streams() {
 }
 function viewNow() {
   const ss = streams(), fit = FIT[currentMode()] || FIT.free, t = dayKey();
-  const finKey = Object.keys(streamState).find(k => streamState[k].finishing && k.startsWith("b:"));
-  const on = ss.filter(g => g.active && g.key !== finKey).sort((a, b) => b.on - a.on);               // last turned on leads
-  const off = ss.filter(g => !g.active && g.key !== finKey).sort((a, b) => (fit[b.zone] ?? 0) - (fit[a.zone] ?? 0) || a.rank - b.rank || b.last - a.last || a.name.localeCompare(b.name));
+  const finKeys = Object.keys(streamState).filter(k => streamState[k].finishing && k.startsWith("b:"))
+    .sort((a, b) => (streamState[a].lane === "client" ? 0 : 1) - (streamState[b].lane === "client" ? 0 : 1));
+  const on = ss.filter(g => g.active && !finKeys.includes(g.key)).sort((a, b) => b.on - a.on);               // last turned on leads
+  const off = ss.filter(g => !g.active && !finKeys.includes(g.key)).sort((a, b) => (fit[b.zone] ?? 0) - (fit[a.zone] ?? 0) || a.rank - b.rank || b.last - a.last || a.name.localeCompare(b.name));
   // One line per task: tick to finish, title to open, a short due word. The first step shows only on the top task.
   const cardRow = (it, i) => {
     const step = i === 0 ? stepsLeft(it)[0] : null;
@@ -690,11 +691,11 @@ function viewNow() {
   };
   const chip = g => `<button class="schip" data-act="streamtoggle" data-k="${esc(g.key)}" style="--zc:${ZONE[g.zone] ? ZONE[g.zone].color : "var(--text-3)"}"><span class="zdot" style="--c:var(--zc)"></span>${esc(g.name)}<span class="n ${g.urgent ? "late" : ""}">${g.cards.length}</span></button>`;
   const frozen = Object.keys(streamState).filter(k => streamState[k].frozen).map(k => k.slice(2)).sort();
-  return finishCard(finKey, t, cardRow) +
+  return (finKeys.length ? `<div class="finishes">${finKeys.map(k => finishCard(k, t, cardRow)).join("")}</div>` : "") +
     (on.length ? `<div class="streams">${on.map(tile).join("")}</div>`
       : `<div class="empty">Nothing on right now. Tap a project below, or tell Task Master "I'm on A, B, C".</div>`) +
     (off.length ? `<div class="ph" style="margin-top:26px"><h3>Not on right now</h3><span class="n">${off.length}</span></div><div class="schips">${off.map(chip).join("")}</div>` : "") +
-    (frozen.length ? `<p class="freezer">${ico("snow", 16)}<span><b>Frozen till ${esc(finKey ? finKey.slice(2) : "you pick one")} is done:</b> ${frozen.map(esc).join(" · ")}</span></p>` : "");
+    (frozen.length ? `<p class="freezer">${ico("snow", 16)}<span><b>Frozen till ${finKeys.length ? finKeys.map(k => esc(k.slice(2))).join(" or ") : "you pick one"} is done:</b> ${frozen.map(esc).join(" · ")}</span></p>` : "");
 }
 // The one side project being finished: its finish line, a bar of phases, and only the current phase's tasks.
 function finishCard(key, t, cardRow) {
@@ -706,7 +707,7 @@ function finishCard(key, t, cardRow) {
   const now = mine.filter(it => isOpen(it) && !isSnoozed(it) && (it.phase === undefined || it.phase === null || it.phase === "" || it === cur));
   const short = it => esc(it.title.split(":")[0]);
   return `<section class="finish" style="--zc:${ZONE.builds ? ZONE.builds.color : "var(--accent)"}">
-    <div class="fh"><span class="fl">Finishing</span>${left !== null ? `<span class="fd">${left > 0 ? left + " days left" : left === 0 ? "Due today" : "Past the date"}</span>` : ""}</div>
+    <div class="fh"><span class="fl">Finishing${s.lane ? " · " + esc(s.lane) : ""}</span>${left !== null ? `<span class="fd">${left > 0 ? left + " days left" : left === 0 ? "Due today" : "Past the date"}</span>` : ""}</div>
     <h2>${esc(name)}</h2>
     <p class="fline">${esc(s.finish || "Add a finish line")}</p>
     ${ph.length ? `<ol class="fbar" aria-label="${done} of ${ph.length} phases done">${ph.map(it => `<li class="${it.status === "done" ? "done" : it === cur ? "cur" : ""}"><i></i><span>${short(it)}</span></li>`).join("")}</ol>` : ""}
